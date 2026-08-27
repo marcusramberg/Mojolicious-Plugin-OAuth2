@@ -91,7 +91,8 @@ sub _auth_url {
   my $authorize_url;
 
   $args->{scope}        ||= $provider_args->{scope};
-  $args->{redirect_uri} ||= $c->url_for->to_abs->to_string;
+  $args->{redirect_uri} ||= $provider_args->{redirect_uri}
+    || $c->url_for->to_abs->to_string;
   $authorize_url = Mojo::URL->new($provider_args->{authorize_url});
   $authorize_url->host($args->{host}) if exists $args->{host};
   $authorize_url->query->append(client_id => $provider_args->{key}, redirect_uri => $args->{redirect_uri});
@@ -157,12 +158,15 @@ sub _get_token_p {
 
   # Handle "code" from provider callback
   my $provider_args = $self->providers->{$args->{provider}};
+  my $redirect_uri  = $args->{redirect_uri}
+    || $provider_args->{redirect_uri}
+    || $c->url_for->to_abs->to_string;
   my $params        = {
     client_id     => $provider_args->{key},
     client_secret => $provider_args->{secret},
     code          => scalar($c->param('code')),
     grant_type    => 'authorization_code',
-    redirect_uri  => $args->{redirect_uri} || $c->url_for->to_abs->to_string,
+    redirect_uri  => $redirect_uri,
   };
 
   $params->{state} = $c->param('state') if $c->param('state');
@@ -348,7 +352,7 @@ params to the URL.
 =item * redirect_uri
 
 Useful if you want to go back to a different page than what you came from.
-The default is:
+The default is the configured provider redirect URI or:
 
   $c->url_for->to_abs->to_string
 
@@ -420,6 +424,12 @@ The default is specified in the provider configuration.
 =item * redirect
 
 Set C<redirect> to 0 to disable automatic redirect.
+
+=item * redirect_uri
+
+Useful if you want to use a different callback URL than the configured provider
+redirect URI. The default is the configured provider redirect URI or the current
+request URL.
 
 =item * scope
 
